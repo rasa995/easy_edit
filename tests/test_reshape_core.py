@@ -10,7 +10,7 @@ import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location(
-    "reshape_core", os.path.join(os.path.dirname(_HERE), "reshape_core.py"))
+    "reshape_core", os.path.join(os.path.dirname(_HERE), "reshape", "reshape_core.py"))
 core = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(core)
 

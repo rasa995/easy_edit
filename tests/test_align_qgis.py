@@ -29,7 +29,7 @@ try:
         QgsVectorLayer,
         QgsWkbTypes,
     )
-    from qgis.gui import QgsMapCanvas
+    from qgis.gui import QgsAdvancedDigitizingDockWidget, QgsMapCanvas
     from qgis.PyQt.QtCore import QObject, pyqtSignal
     from qgis.PyQt.QtWidgets import QMainWindow
     HAVE_QGIS = True
@@ -94,6 +94,10 @@ if HAVE_QGIS:
             self.canvas.setExtent(QgsRectangle(-10, -10, 30, 20))
             self.messages = []
             self.bar = MessageBar(self.messages)
+            self.cad = QgsAdvancedDigitizingDockWidget(self.canvas, self.window)  # Reshape
+
+        def cadDockWidget(self):  # noqa: N802
+            return self.cad
 
         def mapCanvas(self):
             return self.canvas
@@ -130,13 +134,14 @@ class Integration(unittest.TestCase):
             APP = QgsApplication([], True)
             APP.initQgis()
         cls.pkg = plugin_package()
-        cls.tool_mod = importlib.import_module(cls.pkg.__name__ + ".align_tool")
+        cls.tool_mod = importlib.import_module(cls.pkg.__name__ + ".align.align_tool")
 
     def setUp(self):
         QgsProject.instance().clear()
         self.iface = Iface()
-        self.plugin = self.pkg.classFactory(self.iface)
-        self.plugin.initGui()
+        self.easy = self.pkg.classFactory(self.iface)   # Easy Edit with all three tools
+        self.easy.initGui()
+        self.plugin = self.easy.align   # the tool under test
         self.tb = self.plugin.toolbar
         self.tool = self.plugin.tool
         self.tb.sp_tol.setValue(2.0)
@@ -146,7 +151,7 @@ class Integration(unittest.TestCase):
             act.setChecked(True)
 
     def tearDown(self):
-        self.plugin.unload()
+        self.easy.unload()
         QgsProject.instance().clear()
 
     def tick(self, *layers):
@@ -168,7 +173,8 @@ class Integration(unittest.TestCase):
 
     # ---------------------------------------------------------------- UI
     def test_toolbar_is_one_button_with_menu(self):
-        self.assertEqual(len(self.tb.actions()), 1)
+        self.assertEqual(len(self.easy.toolbar.actions()), 3)     # one Easy Edit toolbar
+        self.assertIs(self.tb.btn_tool.parent(), self.easy.toolbar)
         texts = [a.text() for a in self.tb.menu.actions() if a.text()]
         self.assertIn("Align all within tolerance…", texts)
         self.assertTrue(any(t.startswith("Mode:") for t in texts))

@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Edge Aligner toolbar: a single tool button with a drop-down arrow (like the
-Vertex Tool button). Clicking the button toggles the map tool; the arrow opens
-the settings: mode, reference layers, tolerance, options and help."""
+"""Edge Aligner button in the Easy Edit toolbar: a single tool button with a
+drop-down arrow (like the Vertex Tool button). Clicking the button toggles the
+map tool; the arrow opens the settings: mode, reference layers, tolerance,
+options and help."""
 
 from types import SimpleNamespace
 
 from qgis.core import QgsApplication, QgsProject, QgsSettings, QgsUnitTypes
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import QObject, Qt
 from qgis.PyQt.QtWidgets import (
     QDoubleSpinBox,
     QHBoxLayout,
@@ -16,7 +17,6 @@ from qgis.PyQt.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
-    QToolBar,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -94,14 +94,13 @@ def _widget_action(menu, widget):
     return act
 
 
-class AlignEdgeToolbar(QToolBar):
+class AlignEdgeToolbar(QObject):
+    """The Edge Aligner button with its menu, placed in `toolbar`."""
     MODE_EDGE = 0
     MODE_SELECTED = 1
 
-    def __init__(self, iface, tool_action, parent=None):
-        super().__init__("Edge Aligner", parent)
-        self.setObjectName("EdgeAlignerToolbar")
-        self.setToolTip("Edge Aligner")
+    def __init__(self, iface, tool_action, toolbar):
+        super().__init__(toolbar)
         self.iface = iface
         self.last_status = ""
 
@@ -112,7 +111,7 @@ class AlignEdgeToolbar(QToolBar):
         self.menu = QMenu(self.btn_tool)
         self.menu.setToolTipsVisible(True)
         self.btn_tool.setMenu(self.menu)
-        self.addWidget(self.btn_tool)
+        toolbar.addWidget(self.btn_tool)
 
         # ---- mode
         self.menu_mode = self.menu.addMenu("Mode")
@@ -362,4 +361,5 @@ class AlignEdgeToolbar(QToolBar):
 
     def _show_help(self):
         hint = HINT_EDGE if self.mode() == self.MODE_EDGE else HINT_SELECTED
-        QMessageBox.information(self, "Edge Aligner", hint + "\n\n" + HINT_GENERAL)
+        QMessageBox.information(self.iface.mainWindow(), "Edge Aligner",
+                                hint + "\n\n" + HINT_GENERAL)

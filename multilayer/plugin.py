@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Plugin entry: one toolbar icon. Left click switches the multi-layer
-selection tool on and off; right click on the icon, or on the map while the
-tool is on, opens the menu: Start editing, Stop editing, Undo, Redo, and the
-layer actions for the layers with selected features (see layer_menu)."""
+"""Multi Layer Edit in Easy Edit: one button in the Easy Edit toolbar. Left
+click switches the multi-layer selection tool on and off; right click on the
+button, or on the map while the tool is on, opens the menu: Start editing,
+Stop editing, Undo, Redo, and the layer actions for the layers with selected
+features (see layer_menu)."""
 
 import os
 
@@ -23,12 +24,13 @@ from .session import TITLE, EditSession, selected_layers
 
 class MultiLayerEditPlugin:
 
-    def __init__(self, iface):
+    def __init__(self, iface, toolbar, menu):
         self.iface = iface
+        self.easy_toolbar = toolbar     # the shared Easy Edit toolbar
+        self.menu_name = menu           # the shared Easy Edit menu
         self.session = None
         self.menu = None
         self.action = None
-        self.toolbar = None
         self.tool = None
 
     def initGui(self):  # noqa: N802
@@ -56,10 +58,9 @@ class MultiLayerEditPlugin:
                                .format(TITLE))
         self.action.triggered.connect(self._toggle)
 
-        self.toolbar = self.iface.addToolBar(TITLE)
-        self.toolbar.setObjectName("MultiLayerEditToolbar")
-        self.toolbar.addAction(self.action)
-        button = self.toolbar.widgetForAction(self.action)
+        self.easy_toolbar.addAction(self.action)
+        self.iface.addPluginToVectorMenu(self.menu_name, self.action)
+        button = self.easy_toolbar.widgetForAction(self.action)
         button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         button.customContextMenuRequested.connect(
             lambda pos: self.menu.exec(button.mapToGlobal(pos)))
@@ -96,9 +97,9 @@ class MultiLayerEditPlugin:
         if self.session is not None:
             self.session.cleanup()
             self.session.deleteLater()
-        if self.toolbar is not None:
-            self.iface.mainWindow().removeToolBar(self.toolbar)
-            self.toolbar.deleteLater()
+        if self.action is not None:
+            self.iface.removePluginVectorMenu(self.menu_name, self.action)
+            self.easy_toolbar.removeAction(self.action)
         if self.menu is not None:
             self.menu.deleteLater()
-        self.tool = self.toolbar = self.action = self.menu = self.session = None
+        self.tool = self.action = self.menu = self.session = None

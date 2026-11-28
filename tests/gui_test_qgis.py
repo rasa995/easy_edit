@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
-"""GUI test of Multi Layer Edit inside the real QGIS application: real mouse
-events to the map canvas, and the real QGIS Vertex Tool moves the vertex
-shared by two polygon layers with topological editing and snapping on.
+"""GUI test of Easy Edit inside the real QGIS application: real mouse events
+to the map canvas. Multi Layer Edit with the real QGIS Vertex Tool moving the
+vertex shared by two polygon layers (topological editing and snapping on);
+the Easy Edit toolbar and Vector menu; a reshape drawn with the mouse across
+two layers, undone and redone in one step; the Edge Aligner dialog.
 
 Run from the plugin folder with a throw-away profile (QGIS closes itself):
 
-    set MLE_OUT=%TEMP%\\mle_gui.log
+    set MLE_OUT=%TEMP%\\easy_edit_gui.log
     set MLE_PLUGIN=%CD%
-    "C:\\Program Files\\QGIS 4.x\\bin\\qgis.bat" --profiles-path %TEMP%\\mle_profile ^
+    "C:\\Program Files\\QGIS 4.x\\bin\\qgis.bat" --profiles-path %TEMP%\\easy_edit_profile ^
         --nologo --code tests\\gui_test_qgis.py
 
 The log ends with "RESULT OK n/n" or "RESULT FAILED"."""
@@ -23,7 +25,7 @@ from qgis.core import (Qgis, QgsFeature, QgsGeometry, QgsPointXY, QgsProject, Qg
                        QgsSnappingConfig, QgsTolerance, QgsVectorLayer)
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, QPointF, Qt, QTimer
 from qgis.PyQt.QtGui import QMouseEvent
-from qgis.PyQt.QtWidgets import QApplication, QMessageBox
+from qgis.PyQt.QtWidgets import QApplication, QMessageBox, QToolBar
 from qgis.utils import iface
 
 OUT = os.environ["MLE_OUT"]
@@ -73,9 +75,10 @@ def run():
         say("QGIS", Qgis.version(), "Qt", QCoreApplication.instance().applicationVersion())
         sys.path.insert(0, PARENT)
         pkg = importlib.import_module(NAME)
-        session_mod = importlib.import_module(NAME + ".session")
-        plugin = pkg.classFactory(iface)
-        plugin.initGui()
+        session_mod = importlib.import_module(NAME + ".multilayer.session")
+        easy = pkg.classFactory(iface)
+        easy.initGui()
+        plugin = easy.multilayer
 
         la = layer("parcels", "Polygon((0 0, 10 0, 10 10, 0 10, 0 0))")
         lb = layer("landuse", "Polygon((10 0, 20 0, 20 10, 10 10, 10 0))")
@@ -297,8 +300,74 @@ def run():
         editable = [l.isEditable() for l in (la, lb, lc)]
         check("stop editing the other two", editable == [False, False, False], editable)
 
-        plugin.unload()
-        check("plugin unloads", plugin.toolbar is None)
+        # ---------------- Easy Edit: one toolbar, one menu
+        bars = [tb for tb in iface.mainWindow().findChildren(QToolBar)
+                if tb.objectName() == "EasyEditToolbar"]
+        check("one visible Easy Edit toolbar with 3 buttons",
+              len(bars) == 1 and bars[0].isVisible() and len(bars[0].actions()) == 3,
+              [(tb.windowTitle(), len(tb.actions())) for tb in bars])
+        menus = [a.menu() for a in iface.vectorMenu().actions()
+                 if a.menu() is not None and a.menu().title().replace("&", "") == "Easy Edit"]
+        entries = [a.text() for a in menus[0].actions()] if menus else []
+        check("Vector menu > Easy Edit lists the three tools", entries == [
+            "Reshape (multi-layer)", "Edge Aligner", "Multi Layer Edit"], entries)
+
+        # ---------------- Reshape drawn with the mouse, grouped Undo/Redo
+        QgsProject.instance().removeMapLayers([la.id(), lb.id(), lc.id()])
+        pa = layer("parcels2", "Polygon((0 0, 10 0, 10 10, 0 10, 0 0))")
+        pb = layer("landuse2", "Polygon((10 0, 20 0, 20 10, 10 10, 10 0))")
+        canvas.refresh()
+        wait(500)
+        if canvas.mapTool() is not plugin.tool:
+            plugin.action.trigger()
+        drag(2, 2, 18, 8)
+        use(plugin.act_start)
+        check("reshape: both layers in edit mode", pa.isEditable() and pb.isEditable())
+        rtb = easy.reshape.toolbar
+        rtb.act_topo.setChecked(True)
+        rtb.act_pull.setChecked(True)                   # the neighbour follows
+        easy.reshape.action.trigger()
+        check("Reshape button activates the reshape tool", canvas.mapTool() is easy.reshape.tool)
+        before = wkt(pa) + wkt(pb)
+        # start and end a little inside parcels2: clicks land on pixels, so the
+        # line crosses the boundary x=10 instead of having to hit it exactly
+        for x, y in ((8, 2), (13, 4), (13, 6), (8, 8)):
+            click(x, y)
+        say("reshape line:", [(round(p.x(), 2), round(p.y(), 2))
+                              for p in easy.reshape.tool.points])
+        send(QEvent.Type.MouseMove, 8, 8)
+        send(QEvent.Type.MouseButtonPress, 8, 8, Qt.MouseButton.RightButton)
+        send(QEvent.Type.MouseButtonRelease, 8, 8, Qt.MouseButton.RightButton)
+        wait(300)
+        item = iface.messageBar().currentItem()
+        say("message bar after reshape:", item.text() if item is not None else None)
+        reshaped = wkt(pa) + wkt(pb)
+        area = [next(l.getFeatures()).geometry().area() for l in (pa, pb)]
+        check("mouse reshape changed both layers (A grew, B shrank)",
+              area[0] > 100.5 and area[1] < 99.5 and abs(sum(area) - 200) < 1e-6, area)
+        history = plugin.session.history
+        check("reshape is one shared step", len(history._steps) == 1, history._steps)
+        check("ONE Undo takes the reshape back in both layers",
+              use(plugin.act_undo) and wkt(pa) + wkt(pb) == before)
+        check("ONE Redo re-applies it in both layers",
+              use(plugin.act_redo) and wkt(pa) + wkt(pb) == reshaped)
+
+        # ---------------- Edge Aligner: its dialog opens
+        easy.align.toolbar.act_batch.trigger()
+        wait(300)
+        dlg = easy.align.batch_dialog
+        check("Edge Aligner 'Align all within tolerance' dialog opens",
+              dlg is not None and dlg.isVisible(), dlg.windowTitle() if dlg else None)
+        if dlg is not None:
+            dlg.close()
+        with mock.patch.object(session_mod.QMessageBox, "question",
+                               return_value=QMessageBox.StandardButton.Discard):
+            use(plugin.act_stop)
+
+        easy.unload()
+        check("Easy Edit unloads", easy.toolbar is None and not [
+            tb for tb in iface.mainWindow().findChildren(QToolBar)
+            if tb.objectName() == "EasyEditToolbar" and tb.isVisible()])
     except Exception:  # noqa
         say("ERROR", traceback.format_exc())
         results.append(False)

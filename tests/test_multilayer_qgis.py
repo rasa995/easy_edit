@@ -36,7 +36,7 @@ try:
         QgsMapCanvas,
         QgsMapMouseEvent,
     )
-    from qgis.PyQt.QtCore import QCoreApplication, QEvent, QPoint, Qt
+    from qgis.PyQt.QtCore import QCoreApplication, QEvent, QObject, QPoint, Qt, pyqtSignal
     from qgis.PyQt.QtWidgets import QMainWindow, QMessageBox
     HAVE_QGIS = True
 except ImportError:
@@ -90,8 +90,11 @@ if HAVE_QGIS:
         def pushMessage(self, title, text, level=Qgis.MessageLevel.Info, duration=-1):  # noqa
             self.messages.append((text, level))
 
-    class Iface:
+    class Iface(QObject):
+        currentLayerChanged = pyqtSignal(object)      # Edge Aligner listens to it
+
         def __init__(self):
+            super().__init__()
             self.window = QMainWindow()
             self.canvas = QgsMapCanvas(self.window)
             self.window.setCentralWidget(self.canvas)
@@ -113,8 +116,20 @@ if HAVE_QGIS:
         def messageBar(self):  # noqa: N802
             return self.bar
 
-        def addToolBar(self, name):  # noqa: N802
-            return self.window.addToolBar(name)
+        def addToolBar(self, toolbar):  # noqa: N802
+            self.window.addToolBar(toolbar)
+
+        def activeLayer(self):  # noqa: N802
+            return None
+
+        def cadDockWidget(self):  # noqa: N802
+            return self.cad
+
+        def addPluginToVectorMenu(self, _menu, _action):  # noqa: N802
+            pass
+
+        def removePluginVectorMenu(self, _menu, _action):  # noqa: N802
+            pass
 
         # layer actions: recorded as (method, layer name, extra)
         def showLayerProperties(self, layer, page=""):  # noqa: N802
@@ -138,13 +153,14 @@ class Integration(unittest.TestCase):
             APP = QgsApplication([], True)
             APP.initQgis()
         cls.pkg = plugin_package()
-        cls.session_mod = importlib.import_module(cls.pkg.__name__ + ".session")
+        cls.session_mod = importlib.import_module(cls.pkg.__name__ + ".multilayer.session")
 
     def setUp(self):
         QgsProject.instance().clear()
         self.iface = Iface()
-        self.plugin = self.pkg.classFactory(self.iface)
-        self.plugin.initGui()
+        self.easy = self.pkg.classFactory(self.iface)   # Easy Edit with all three tools
+        self.easy.initGui()
+        self.plugin = self.easy.multilayer   # the tool under test
         self.la = polygon_layer("parcels", [A])
         self.lb = polygon_layer("landuse", [B])
         self.lc = polygon_layer("other", [FAR])
@@ -154,7 +170,7 @@ class Integration(unittest.TestCase):
         self.canvas.refresh()
 
     def tearDown(self):
-        self.plugin.unload()
+        self.easy.unload()
         QgsProject.instance().clear()
 
     # ------------------------------------------------------------ helpers
@@ -265,7 +281,8 @@ class Integration(unittest.TestCase):
         return action
 
     def test_one_icon_with_the_menu_actions(self):
-        self.assertEqual(len(self.plugin.toolbar.actions()), 1)
+        self.assertEqual(len(self.easy.toolbar.actions()), 3)     # one Easy Edit toolbar
+        self.assertIsNotNone(self.easy.toolbar.widgetForAction(self.plugin.action))
         self.assertEqual(self.menu_texts(), MENU)
         self.plugin.action.trigger()
         self.assertIs(self.canvas.mapTool(), self.plugin.tool)

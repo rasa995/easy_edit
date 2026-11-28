@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- two polygons of two layers sharing a boundary -->
+  <path d="M3 6 H14 L16 16 L13 27 H3 Z" fill="#d3ebbd" stroke="#3d8a2c" stroke-width="1.6"
+        stroke-linejoin="round"/>
+  <path d="M14 6 H27 V27 H13 L16 16 Z" fill="#dce9f6" stroke="#2c6fb3" stroke-width="1.6"
+        stroke-linejoin="round"/>
+  <!-- the shared boundary being edited -->
+  <path d="M14 6 L16 16 L13 27" fill="none" stroke="#e0a800" stroke-width="2"
+        stroke-linejoin="round"/>
+  <g fill="#ffffff" stroke="#5a5a5a" stroke-width="1">
+    <rect x="12.8" y="4.8" width="2.4" height="2.4"/>
+    <rect x="14.8" y="14.8" width="2.4" height="2.4"/>
+    <rect x="11.8" y="25.8" width="2.4" height="2.4"/>
+  </g>
+  <!-- pencil -->
+  <g transform="rotate(45 23 13)">
+    <rect x="20.5" y="2" width="5" height="15" rx="0.8" fill="#f2b33d" stroke="#7a5200"
+          stroke-width="1"/>
+    <rect x="20.5" y="2" width="5" height="3" fill="#e88" stroke="#7a5200" stroke-width="1"/>
+    <path d="M20.5 17 L23 21.5 L25.5 17 Z" fill="#f5deb3" stroke="#7a5200" stroke-width="1"
+          stroke-linejoin="round"/>
+    <path d="M22.3 20.2 L23 21.5 L23.7 20.2 Z" fill="#333333"/>
+  </g>
+</svg>

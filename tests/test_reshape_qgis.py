@@ -126,13 +126,14 @@ class Integration(unittest.TestCase):
             APP = QgsApplication([], True)
             APP.initQgis()
         cls.pkg = plugin_package()
-        cls.tool_mod = importlib.import_module(cls.pkg.__name__ + ".reshape_tool")
+        cls.tool_mod = importlib.import_module(cls.pkg.__name__ + ".reshape.reshape_tool")
 
     def setUp(self):
         QgsProject.instance().clear()
         self.iface = Iface()
-        self.plugin = self.pkg.classFactory(self.iface)
-        self.plugin.initGui()
+        self.easy = self.pkg.classFactory(self.iface)   # Easy Edit with all three tools
+        self.easy.initGui()
+        self.plugin = self.easy.reshape   # the tool under test
         self.tb = self.plugin.toolbar
         self.tool = self.plugin.tool
         self.tb.sp_eps.setValue(0.001)
@@ -142,7 +143,7 @@ class Integration(unittest.TestCase):
             act.setChecked(True)
 
     def tearDown(self):
-        self.plugin.unload()
+        self.easy.unload()
         QgsProject.instance().clear()
 
     def draw(self, pts, alt=0):
@@ -152,7 +153,8 @@ class Integration(unittest.TestCase):
 
     # ---------------------------------------------------------------- UI
     def test_toolbar_is_one_button_with_menu(self):
-        self.assertEqual(len(self.tb.actions()), 1)
+        self.assertEqual(len(self.easy.toolbar.actions()), 3)     # one Easy Edit toolbar
+        self.assertIs(self.tb.btn_tool.parent(), self.easy.toolbar)
         texts = [a.text() for a in self.tb.menu.actions() if a.text()]
         self.assertTrue(any(t.startswith("Mode:") for t in texts))
         self.assertTrue(any(t.startswith("Layers:") for t in texts))

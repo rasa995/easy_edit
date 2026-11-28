@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Plugin entry: Reshape Tools toolbar, menu entry, map tool."""
+"""Reshape Tools in Easy Edit: button in the Easy Edit toolbar, menu entry,
+map tool."""
 
 import os
 
@@ -14,18 +15,18 @@ from .geom_utils import TITLE
 from .reshape_tool import ReshapeMapTool
 from .reshape_toolbar import ReshapeToolbar
 
-MENU = "&Reshape Tools"
-
 
 class ReshapeToolsPlugin:
 
-    def __init__(self, iface):
+    def __init__(self, iface, toolbar, menu):
         self.iface = iface
+        self.easy_toolbar = toolbar     # the shared Easy Edit toolbar
+        self.menu_name = menu           # the shared Easy Edit menu
         self.action = None
-        self.toolbar = None
+        self.toolbar = None             # this tool's button and its menu
         self.tool = None
 
-    def initGui(self):
+    def initGui(self):  # noqa: N802
         icon = QIcon(os.path.join(os.path.dirname(__file__), "icon.svg"))
         self.action = QAction(icon, "Reshape (multi-layer)", self.iface.mainWindow())
         self.action.setCheckable(True)
@@ -33,9 +34,8 @@ class ReshapeToolsPlugin:
                                "line; shared boundaries move together".format(TITLE))
         self.action.triggered.connect(self._toggle)
 
-        self.toolbar = ReshapeToolbar(self.iface, self.action, self.iface.mainWindow())
-        self.iface.addToolBar(self.toolbar)
-        self.iface.addPluginToVectorMenu(MENU, self.action)
+        self.toolbar = ReshapeToolbar(self.iface, self.action, self.easy_toolbar)
+        self.iface.addPluginToVectorMenu(self.menu_name, self.action)
 
         self.tool = ReshapeMapTool(self.iface, self.toolbar)
         self.tool.setAction(self.action)
@@ -54,10 +54,9 @@ class ReshapeToolsPlugin:
                 canvas.unsetMapTool(self.tool)
             self.tool.cleanup()
         if self.action is not None:
-            self.iface.removePluginVectorMenu(MENU, self.action)
+            self.iface.removePluginVectorMenu(self.menu_name, self.action)
         if self.toolbar is not None:
             self.toolbar.cleanup()
-            self.iface.mainWindow().removeToolBar(self.toolbar)
             self.toolbar.deleteLater()
         self.tool = None
         self.toolbar = None

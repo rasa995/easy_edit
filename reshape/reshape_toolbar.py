@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Reshape Tools toolbar: one tool button with a drop-down arrow (like the
-Vertex Tool button). Clicking the button toggles the map tool; the arrow
-opens the settings: mode, options and help."""
+"""Reshape Tools button in the Easy Edit toolbar: one tool button with a
+drop-down arrow (like the Vertex Tool button). Clicking the button toggles
+the map tool; the arrow opens the settings: mode, options and help."""
 
 from types import SimpleNamespace
 
 from qgis.core import QgsApplication, QgsProject, QgsSettings
+from qgis.PyQt.QtCore import QObject
 from qgis.PyQt.QtWidgets import (
     QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
     QMenu,
     QMessageBox,
-    QToolBar,
     QToolButton,
     QWidget,
     QWidgetAction,
@@ -107,12 +107,11 @@ def _widget_action(menu, widget):
     return act
 
 
-class ReshapeToolbar(QToolBar):
+class ReshapeToolbar(QObject):
+    """The Reshape Tools button with its menu, placed in `toolbar`."""
 
-    def __init__(self, iface, tool_action, parent=None):
-        super().__init__(TITLE, parent)
-        self.setObjectName("ReshapeToolsToolbar")
-        self.setToolTip(TITLE)
+    def __init__(self, iface, tool_action, toolbar):
+        super().__init__(toolbar)
         self.iface = iface
 
         self.btn_tool = QToolButton()
@@ -121,7 +120,7 @@ class ReshapeToolbar(QToolBar):
         self.menu = QMenu(self.btn_tool)
         self.menu.setToolTipsVisible(True)
         self.btn_tool.setMenu(self.menu)
-        self.addWidget(self.btn_tool)
+        toolbar.addWidget(self.btn_tool)
 
         # ---- mode
         self.menu_mode = self.menu.addMenu("Mode")
@@ -245,4 +244,4 @@ class ReshapeToolbar(QToolBar):
 
     def _show_help(self):
         hint = HINT_TOPO if self.mode() == MODE_TOPO else HINT_INDEPENDENT
-        QMessageBox.information(self, TITLE, hint + "\n\n" + HINT_GENERAL)
+        QMessageBox.information(self.iface.mainWindow(), TITLE, hint + "\n\n" + HINT_GENERAL)

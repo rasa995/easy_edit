@@ -11,7 +11,7 @@ import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location(
-    "align_core", os.path.join(os.path.dirname(_HERE), "align_core.py"))
+    "align_core", os.path.join(os.path.dirname(_HERE), "align", "align_core.py"))
 core = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(core)
 
