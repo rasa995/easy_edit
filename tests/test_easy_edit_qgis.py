@@ -228,7 +228,8 @@ class EasyEdit(unittest.TestCase):
         self.assertEqual(level, Qgis.MessageLevel.Warning)
 
     def test_no_warning_without_the_separate_plugins(self):
-        with mock.patch("qgis.utils.active_plugins", ["processing"]):
+        # align_edge is another author's plugin (Align Edge), not Edge Aligner
+        with mock.patch("qgis.utils.active_plugins", ["processing", "align_edge"]):
             self.easy._warn_old_plugins()
         self.assertEqual(self.iface.bar.messages, [])
 

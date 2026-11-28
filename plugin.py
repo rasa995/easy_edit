@@ -16,11 +16,11 @@ from .reshape.reshape_plugin import ReshapeToolsPlugin
 TITLE = "Easy Edit"
 MENU = "&Easy Edit"
 
-# the separate plugins Easy Edit replaces: installed folder -> name
+# the separate plugins Easy Edit replaces: installed folder -> name. Not
+# "align_edge": that is a different plugin (Align Edge by another author).
 OLD_PLUGINS = {
     "reshape_tools": "Reshape Tools",
     "edge_aligner": "Edge Aligner",
-    "align_edge": "Edge Aligner",
     "multi_layer_editing": "Multi Layer Edit",
 }
 
