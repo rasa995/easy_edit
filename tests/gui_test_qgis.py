@@ -23,9 +23,10 @@ from unittest import mock
 
 from qgis.core import (Qgis, QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsRectangle,
                        QgsSnappingConfig, QgsTolerance, QgsVectorLayer)
-from qgis.PyQt.QtCore import QCoreApplication, QEvent, QPointF, Qt, QTimer
+from qgis.PyQt.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt, QTimer
 from qgis.PyQt.QtGui import QMouseEvent
-from qgis.PyQt.QtWidgets import QApplication, QMessageBox, QToolBar
+from qgis.PyQt.QtTest import QTest
+from qgis.PyQt.QtWidgets import QApplication, QCheckBox, QMessageBox, QToolBar
 from qgis.utils import iface
 
 OUT = os.environ["MLE_OUT"]
@@ -147,7 +148,7 @@ def run():
         plugin.menu.aboutToShow.emit()           # the menu builds its layer actions on opening
         texts = [a.text() for a in plugin.menu.actions() if not a.isSeparator()]
         check("menu actions", texts == [
-            "Start editing", "Stop editing", "Undo", "Redo", "Layer properties",
+            "Start editing", "Stop editing", "Undo", "Redo", "Selected layers", "Layer properties",
             "Attribute table", "Edit attributes", "Zoom to feature", "Zoom to layer"], texts)
 
         # ---------------- layer actions with the real iface (A and B selected)
@@ -300,6 +301,42 @@ def run():
         editable = [l.isEditable() for l in (la, lb, lc)]
         check("stop editing the other two", editable == [False, False, False], editable)
 
+        # ---------------- Selected layers: switch a frame layer off in the open menu
+        frame = layer("Cliprahmen", "Polygon((-5 -5, 55 -5, 55 15, -5 15, -5 -5))")
+        wait(300)
+        drag(2, 2, 18, 8)
+        check("frame layer selected by the rectangle", frame.selectedFeatureCount() == 1)
+        menu = plugin.menu
+        menu.popup(canvas.mapToGlobal(canvas.rect().center()))     # the real menu, open
+        wait(300)
+        sel = next(a for a in menu.actions() if a.text() == "Selected layers")
+        menu.setActiveAction(sel)
+        sub = sel.menu()
+        sub.popup(menu.mapToGlobal(menu.actionGeometry(sel).topRight()))
+        wait(300)
+        names = [a.text() for a in sub.actions()]
+        panel = [l.name() for l in QgsProject.instance().layerTreeRoot().layerOrder()
+                 if l.name() in ("Cliprahmen", "landuse", "parcels")]
+        check("Selected layers lists the selected layers in layer panel order",
+              names == panel and sorted(names) == ["Cliprahmen", "landuse", "parcels"],
+              (names, panel))
+        box = next(a for a in sub.actions() if a.text() == "Cliprahmen").defaultWidget() \
+            .findChild(QCheckBox)
+        QTest.mouseClick(box, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         QPoint(10, box.height() // 2))           # a real click on the tick box
+        wait(300)
+        check("unticked by a mouse click; the menu stays open",
+              not box.isChecked() and menu.isVisible() and sub.isVisible(),
+              (box.isChecked(), menu.isVisible(), sub.isVisible()))
+        check("frame layer deselected", frame.selectedFeatureCount() == 0)
+        sub.close()
+        menu.close()
+        wait(200)
+        drag(2, 2, 18, 8)
+        check("switched-off frame layer is no longer selected",
+              frame.selectedFeatureCount() == 0 and la.selectedFeatureCount() == 1,
+              (frame.selectedFeatureCount(), la.selectedFeatureCount()))
+
         # ---------------- Easy Edit: one toolbar, one menu
         bars = [tb for tb in iface.mainWindow().findChildren(QToolBar)
                 if tb.objectName() == "EasyEditToolbar"]
@@ -313,7 +350,7 @@ def run():
             "Reshape (multi-layer)", "Edge Aligner", "Multi Layer Edit"], entries)
 
         # ---------------- Reshape drawn with the mouse, grouped Undo/Redo
-        QgsProject.instance().removeMapLayers([la.id(), lb.id(), lc.id()])
+        QgsProject.instance().removeMapLayers([la.id(), lb.id(), lc.id(), frame.id()])
         pa = layer("parcels2", "Polygon((0 0, 10 0, 10 10, 0 10, 0 0))")
         pb = layer("landuse2", "Polygon((10 0, 20 0, 20 10, 10 10, 10 0))")
         canvas.refresh()

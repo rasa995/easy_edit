@@ -4,7 +4,8 @@
 Click: in every layer, the feature under the cursor (the closest one within
 the search radius; of several, the smallest). Drag: every feature the
 rectangle touches. No modifier replaces the selection, Shift adds to it,
-Ctrl removes from it. Right click opens the plugin menu."""
+Ctrl removes from it. Right click opens the plugin menu. Layers switched off
+under "Selected layers" (see layer_filter) are skipped."""
 
 from qgis.core import (
     Qgis,
@@ -37,10 +38,11 @@ def behavior_for(modifiers):
     return SET
 
 
-def visible_vector_layers(canvas):
+def visible_vector_layers(canvas, excluded=frozenset()):
     scale = canvas.scale()
     return [lyr for lyr in canvas.layers(True)
             if isinstance(lyr, QgsVectorLayer) and lyr.isSpatial()
+            and lyr.id() not in excluded
             and (not lyr.hasScaleBasedVisibility() or lyr.isInScaleRange(scale))]
 
 
@@ -71,12 +73,13 @@ def features_hit(layer, area, point, transform):
     return [fid]
 
 
-def select(canvas, area, point, behavior):
-    """Apply a click (`point` set) or rectangle `area` to all visible layers."""
+def select(canvas, area, point, behavior, excluded=frozenset()):
+    """Apply a click (`point` set) or rectangle `area` to all visible layers,
+    except the `excluded` layer ids."""
     project = QgsProject.instance()
     dest = canvas.mapSettings().destinationCrs()
     hits = {}
-    for layer in visible_vector_layers(canvas):
+    for layer in visible_vector_layers(canvas, excluded):
         transform = QgsCoordinateTransform(dest, layer.crs(), project)
         hits[layer.id()] = features_hit(layer, area, point, transform)
 
@@ -93,9 +96,10 @@ def select(canvas, area, point, behavior):
 
 class MultiLayerSelectTool(QgsMapTool):
 
-    def __init__(self, canvas, menu):
+    def __init__(self, canvas, menu, layer_filter=None):
         super().__init__(canvas)
         self._menu = menu
+        self._filter = layer_filter
         self._press = None   # pixel position of the left press
         self._rubber = None
         self.setCursor(QgsApplication.getThemeCursor(QgsApplication.Cursor.Select))
@@ -131,7 +135,8 @@ class MultiLayerSelectTool(QgsMapTool):
             area = QgsGeometry.fromRect(QgsRectangle(point.x() - r, point.y() - r,
                                                      point.x() + r, point.y() + r))
         self._cancel()
-        select(self.canvas(), area, point, behavior_for(e.modifiers()))
+        excluded = self._filter.excluded_ids() if self._filter else frozenset()
+        select(self.canvas(), area, point, behavior_for(e.modifiers()), excluded)
 
     def keyPressEvent(self, e):  # noqa: N802
         if e.key() == Qt.Key.Key_Escape and self._press is not None:

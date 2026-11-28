@@ -337,9 +337,30 @@ The **Multi Layer Edit** button is the third button of the Easy Edit toolbar.
     has changes, it asks **once** whether to save or discard them for all of
     them (or cancel).
   - **Undo** / **Redo** – the shared history (see below).
+  - **Selected layers ▸** – a tick box per layer with selected features, to
+    switch layers on and off (see below).
   - **Layer properties**, **Attribute table**, **Edit attributes**, **Zoom to
     feature**, **Zoom to layer** – for the layers with selected features (see
     below).
+
+#### Selected layers
+Lists the layers with selected features, in layer panel order, each with a
+tick box and the number of its selected features, e.g. *GeolEinheit (3)*.
+Use it for layers that get selected with everything else, such as a clip
+frame or a map grid covering the whole map:
+
+- **Untick** a layer to leave it out: its features are deselected, and clicks
+  and rectangles of the selection tool no longer select in it. So *Start
+  editing*, *Stop editing* and the layer actions leave it out too. It stays in
+  the list (unticked), so you can switch it on again.
+- **Tick** it again to take it back: the selection it had is restored, and the
+  tool selects in it again.
+- The menu stays open while you tick, so you can switch several layers in a
+  row; the layer actions below follow at once.
+- The layers you switch off are saved in the **project**, so they stay off
+  when you open it again.
+- A tick box does not change edit mode: a layer already in edit mode stays in
+  it.
 
 #### Layer actions
 They work on the **layers with selected features**, in layer panel order:

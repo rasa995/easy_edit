@@ -37,7 +37,7 @@ try:
         QgsMapMouseEvent,
     )
     from qgis.PyQt.QtCore import QCoreApplication, QEvent, QObject, QPoint, Qt, pyqtSignal
-    from qgis.PyQt.QtWidgets import QMainWindow, QMessageBox
+    from qgis.PyQt.QtWidgets import QCheckBox, QMainWindow, QMessageBox
     HAVE_QGIS = True
 except ImportError:
     HAVE_QGIS = False
@@ -48,9 +48,11 @@ CRS = "EPSG:3857"
 A = "Polygon((0 0, 10 0, 10 10, 0 10, 0 0))"
 B = "Polygon((10 0, 20 0, 20 10, 10 10, 10 0))"
 FAR = "Polygon((40 0, 50 0, 50 10, 40 10, 40 0))"
+FRAME = "Polygon((-5 -5, 55 -5, 55 15, -5 15, -5 -5))"   # covers the whole map
 NO_MOD = None
-MENU = ["Start editing", "Stop editing", "Undo", "Redo", "Layer properties", "Attribute table",
-        "Edit attributes", "Zoom to feature", "Zoom to layer"]
+MENU = ["Start editing", "Stop editing", "Undo", "Redo", "Selected layers", "Layer properties",
+        "Attribute table", "Edit attributes", "Zoom to feature", "Zoom to layer"]
+LAYER_ACTIONS = MENU[5:]
 
 
 def plugin_package():
@@ -300,12 +302,12 @@ class Integration(unittest.TestCase):
 
     # ------------------------------------------------------------ layer actions
     def test_layer_actions_disabled_without_selection(self):
-        for text in MENU[4:]:
+        for text in LAYER_ACTIONS:
             self.assertFalse(self.entry(text).isEnabled(), text)
 
     def test_one_layer_plain_actions(self):
         self.click(5, 5)                             # one feature in parcels
-        for text in MENU[4:]:
+        for text in LAYER_ACTIONS:
             action = self.entry(text)
             self.assertTrue(action.isEnabled(), text)
             self.assertIsNone(action.menu(), text)
@@ -356,6 +358,90 @@ class Integration(unittest.TestCase):
         extent = self.canvas.extent()
         self.assertTrue(extent.contains(QgsRectangle(10, 0, 20, 10)))
         self.assertFalse(extent.contains(QgsRectangle(-5, 0, 0, 10)), extent.toString())
+
+    # ------------------------------------------------------------ Selected layers
+    def add_frame(self):
+        """A frame layer covering the whole map, like a clip frame or map grid:
+        every click or rectangle selects in it."""
+        frame = polygon_layer("Cliprahmen", [FRAME])
+        self.canvas.setLayers([self.la, self.lb, self.lc, frame])
+        return frame
+
+    def boxes(self):
+        """Open the menu; the tick boxes under Selected layers, by layer name."""
+        sub = self.entry("Selected layers").menu()
+        return {a.text(): a.defaultWidget().findChild(QCheckBox) for a in sub.actions()}
+
+    def test_selected_layers_lists_the_layers_with_ticks(self):
+        frame = self.add_frame()
+        self.drag(2, 2, 18, 8)
+        self.assertEqual(frame.selectedFeatureCount(), 1)
+        boxes = self.boxes()
+        self.assertEqual(list(boxes), ["Cliprahmen", "landuse", "parcels"])   # panel order
+        self.assertTrue(all(b.isChecked() for b in boxes.values()))
+        self.assertEqual(boxes["Cliprahmen"].text(), "Cliprahmen (1)")
+
+    def test_selected_layers_disabled_without_selection(self):
+        self.assertFalse(self.entry("Selected layers").isEnabled())
+
+    def test_untick_leaves_the_layer_out(self):
+        frame = self.add_frame()
+        self.drag(2, 2, 18, 8)
+        self.boxes()["Cliprahmen"].setChecked(False)
+        process_events()
+        self.assertEqual(frame.selectedFeatureCount(), 0)           # deselected
+        box = self.boxes()["Cliprahmen"]                            # still listed
+        self.assertFalse(box.isChecked())
+        self.assertEqual(box.text(), "Cliprahmen (0)")
+        self.drag(2, 2, 18, 8)                                      # no longer selected
+        self.assertEqual(frame.selectedFeatureCount(), 0)
+        self.assertEqual(self.counts(), [1, 1, 0])
+        self.click(30, 5)                                           # only the frame is there
+        self.assertEqual(frame.selectedFeatureCount(), 0)
+        self.drag(2, 2, 18, 8)
+        self.use(self.plugin.act_start)                             # not put into edit mode
+        self.assertFalse(frame.isEditable())
+        self.assertTrue(self.la.isEditable() and self.lb.isEditable())
+        listed = [a.text() for a in self.entry("Attribute table").menu().actions()]
+        self.assertEqual(listed, ["landuse", "parcels"])            # layer actions too
+
+    def test_untick_updates_the_open_menu(self):
+        self.add_frame()
+        self.drag(2, 2, 18, 8)
+        menu = self.plugin.menu
+        menu.aboutToShow.emit()                                     # the menu is open
+        sub = next(a for a in menu.actions() if a.text() == "Selected layers").menu()
+        frame_box = next(a for a in sub.actions() if a.text() == "Cliprahmen")
+        frame_box.defaultWidget().findChild(QCheckBox).setChecked(False)
+        process_events()                                            # without reopening
+        table = next(a for a in menu.actions() if a.text() == "Attribute table")
+        self.assertEqual([a.text() for a in table.menu().actions()], ["landuse", "parcels"])
+
+    def test_tick_again_restores_the_selection(self):
+        frame = self.add_frame()
+        self.drag(2, 2, 18, 8)
+        self.boxes()["Cliprahmen"].setChecked(False)
+        process_events()
+        self.boxes()["Cliprahmen"].setChecked(True)
+        process_events()
+        self.assertEqual(frame.selectedFeatureCount(), 1)           # restored
+        self.click(30, 5)                                           # selected again
+        self.assertEqual(frame.selectedFeatureCount(), 1)
+
+    def test_switched_off_layers_are_kept_in_the_project(self):
+        frame = self.add_frame()
+        self.drag(2, 2, 18, 8)
+        self.boxes()["Cliprahmen"].setChecked(False)
+        process_events()
+        ids, _ok = QgsProject.instance().readListEntry("EasyEdit", "multilayer_excluded_layers")
+        self.assertEqual(ids, [frame.id()])
+        self.easy.unload()                                          # e.g. QGIS restarted
+        self.easy = self.pkg.classFactory(self.iface)
+        self.easy.initGui()
+        self.plugin = self.easy.multilayer
+        self.drag(2, 2, 18, 8)
+        self.assertEqual(frame.selectedFeatureCount(), 0)
+        self.assertFalse(self.boxes()["Cliprahmen"].isChecked())
 
     def test_layer_actions_follow_the_selection(self):
         self.select_both()

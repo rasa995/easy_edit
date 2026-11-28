@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Layer actions of the plugin menu: Layer properties, Attribute table, Edit
-attributes, Zoom to feature and Zoom to layer, for the layers with selected
-features. With one such layer they are plain actions; with several, each
-opens a submenu listing the layers to choose from."""
+"""Layer actions of the plugin menu: Selected layers (a tick box per layer to
+switch it on or off, see layer_filter), and Layer properties, Attribute table,
+Edit attributes, Zoom to feature and Zoom to layer, for the layers with
+selected features. With one such layer they are plain actions; with several,
+each opens a submenu listing the layers to choose from."""
 
 from qgis.core import (
     QgsApplication,
@@ -12,6 +13,7 @@ from qgis.core import (
     QgsFeatureRequest,
     QgsIconUtils,
 )
+from qgis.PyQt.QtWidgets import QCheckBox, QHBoxLayout, QWidget, QWidgetAction
 
 try:  # Qt6
     from qgis.PyQt.QtGui import QAction
@@ -19,6 +21,45 @@ except ImportError:  # Qt5
     from qgis.PyQt.QtWidgets import QAction
 
 FEATURE_LIMIT = 25  # selected features listed under Edit attributes per layer
+
+HINT_SELECTED_LAYERS = (
+    "Untick a layer to leave it out: its features are deselected and clicks or "
+    "rectangles no longer select in it, so Start/Stop editing and the layer actions "
+    "leave it out too (saved in the project). Tick it again to take it back; its "
+    "selection is restored.")
+
+
+def add_selected_layers(menu, layer_filter, on_change):
+    """The "Selected layers" submenu: a tick box per layer with selected
+    features or switched off. The menu stays open while ticking; `on_change`
+    is called after each change."""
+    layers = layer_filter.menu_layers()
+    sub = menu.addMenu(QgsApplication.getThemeIcon("mActionSelectRectangle.svg"),
+                       "Selected layers")
+    sub.setToolTipsVisible(True)
+    sub.setEnabled(bool(layers))
+    sub.menuAction().setToolTip(HINT_SELECTED_LAYERS)
+    for layer in layers:
+        box = QCheckBox()
+        box.setIcon(QgsIconUtils.iconForLayer(layer))
+        box.setChecked(not layer_filter.is_excluded(layer))
+        box.setToolTip(HINT_SELECTED_LAYERS)
+        _set_count_label(box, layer)
+        box.toggled.connect(lambda on, lyr=layer, b=box: (
+            layer_filter.set_included(lyr, on), _set_count_label(b, lyr), on_change()))
+        holder = QWidget()
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(8, 2, 12, 2)
+        row.addWidget(box)
+        action = QWidgetAction(sub)
+        action.setDefaultWidget(holder)
+        action.setText(layer.name())    # for tests and accessibility
+        sub.addAction(action)
+    return sub.menuAction()
+
+
+def _set_count_label(box, layer):
+    box.setText("{} ({})".format(layer.name(), layer.selectedFeatureCount()))
 
 
 def add_layer_actions(menu, iface, layers):
