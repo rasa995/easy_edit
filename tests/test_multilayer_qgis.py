@@ -50,9 +50,10 @@ B = "Polygon((10 0, 20 0, 20 10, 10 10, 10 0))"
 FAR = "Polygon((40 0, 50 0, 50 10, 40 10, 40 0))"
 FRAME = "Polygon((-5 -5, 55 -5, 55 15, -5 15, -5 -5))"   # covers the whole map
 NO_MOD = None
-MENU = ["Start editing", "Stop editing", "Undo", "Redo", "Selected layers", "Layer properties",
+MENU = ["Start editing", "Stop editing", "Undo", "Redo", "Selected layers", "Selected features",
+        "Layer properties",
         "Attribute table", "Edit attributes", "Zoom to feature", "Zoom to layer"]
-LAYER_ACTIONS = MENU[5:]
+LAYER_ACTIONS = MENU[6:]
 
 
 def plugin_package():
@@ -442,6 +443,120 @@ class Integration(unittest.TestCase):
         self.drag(2, 2, 18, 8)
         self.assertEqual(frame.selectedFeatureCount(), 0)
         self.assertFalse(self.boxes()["Cliprahmen"].isChecked())
+
+    # ------------------------------------------------------------ Selected features
+    def add_named(self):
+        """A layer with a name field shown as display name: three polygons
+        between landuse and other, two of them named Tela, one TF."""
+        lyr = QgsVectorLayer("Polygon?crs={}&field=name:string".format(CRS), "Flur", "memory")
+        feats = []
+        for x, name in ((22, "Tela"), (27, "TF"), (32, "Tela")):
+            f = QgsFeature(lyr.fields())
+            f.setGeometry(QgsGeometry.fromRect(QgsRectangle(x, 0, x + 4, 10)))
+            f["name"] = name
+            feats.append(f)
+        lyr.dataProvider().addFeatures(feats)
+        lyr.setDisplayExpression('"name"')
+        QgsProject.instance().addMapLayer(lyr)
+        self.canvas.setLayers([self.la, self.lb, self.lc, lyr])
+        return lyr
+
+    def open_features(self):
+        """Open the menu; the layer submenus under Selected features and their
+        tick boxes, {layer submenu text: {name: tick box}}."""
+        menu = self.plugin.menu
+        menu.aboutToShow.emit()
+        sub = next(a for a in menu.actions() if a.text() == "Selected features").menu()
+        return {a.text(): {b.text(): b.defaultWidget().findChild(QCheckBox)
+                           for b in a.menu().actions() if b.defaultWidget()}
+                for a in sub.actions()}
+
+    def open_entry(self, text):
+        """An action of the menu as it is now, without opening it again."""
+        return next(a for a in self.plugin.menu.actions() if a.text() == text)
+
+    def test_selected_features_disabled_without_selection(self):
+        self.assertFalse(self.entry("Selected features").isEnabled())
+
+    def test_selected_features_by_layer_and_name(self):
+        flur = self.add_named()
+        self.drag(2, 2, 37, 8)
+        self.assertEqual(flur.selectedFeatureCount(), 3)
+        layers = self.open_features()
+        self.assertEqual(list(layers), ["Flur (3)", "landuse (1)", "parcels (1)"])  # panel order
+        flur_boxes = layers["Flur (3)"]
+        self.assertEqual([b.text() for b in flur_boxes.values()], ["Tela (2)", "TF (1)"])
+        self.assertTrue(all(b.isChecked() for b in flur_boxes.values()))
+        fid = self.la.selectedFeatureIds()[0]        # no display name: the feature id
+        self.assertEqual([b.text() for b in layers["parcels (1)"].values()],
+                         ["Feature {} (1)".format(fid)])
+
+    def test_untick_a_name_deselects_its_features(self):
+        flur = self.add_named()
+        self.drag(2, 2, 37, 8)
+        boxes = self.open_features()["Flur (3)"]
+        boxes["Tela"].click()                       # a click by the user: unticked
+        process_events()
+        self.assertFalse(boxes["Tela"].isChecked())
+        names = sorted(f["name"] for f in flur.getSelectedFeatures())
+        self.assertEqual(names, ["TF"])             # both Tela deselected, TF kept
+        self.assertEqual(self.counts(), [1, 1, 0])  # other layers unchanged
+        # the open menu follows without reopening: layer title, Selected layers count
+        sub = self.open_entry("Selected features").menu()
+        self.assertEqual([a.text() for a in sub.actions()],
+                         ["Flur (1)", "landuse (1)", "parcels (1)"])
+        layer_boxes = {a.text(): a.defaultWidget().findChild(QCheckBox)
+                       for a in self.open_entry("Selected layers").menu().actions()}
+        self.assertEqual(layer_boxes["Flur"].text(), "Flur (1)")
+        boxes["Tela"].click()                       # ticked again: selected again
+        process_events()
+        self.assertTrue(boxes["Tela"].isChecked())
+        self.assertEqual(flur.selectedFeatureCount(), 3)
+
+    def test_unticked_last_name_drops_the_layer_from_the_actions(self):
+        flur = self.add_named()
+        self.drag(21, 2, 37, 8)                     # only Flur
+        self.assertEqual(self.counts(), [0, 0, 0])
+        boxes = self.open_features()["Flur (3)"]
+        boxes["Tela"].click()
+        boxes["TF"].click()
+        process_events()
+        self.assertEqual(flur.selectedFeatureCount(), 0)
+        self.assertFalse(self.open_entry("Attribute table").isEnabled())
+        self.assertTrue(boxes["TF"].isEnabled())    # still listed, can be ticked again
+        boxes["TF"].click()
+        process_events()
+        self.assertEqual([f["name"] for f in flur.getSelectedFeatures()], ["TF"])
+        self.assertTrue(self.open_entry("Attribute table").isEnabled())
+        # reopened: only what is selected now is listed
+        self.assertEqual({k: [b.text() for b in v.values()]
+                          for k, v in self.open_features().items()}, {"Flur (1)": ["TF (1)"]})
+
+    def test_partly_deselected_name_is_shown_and_ticked_again(self):
+        flur = self.add_named()
+        self.drag(21, 2, 37, 8)
+        boxes = self.open_features()["Flur (3)"]
+        self.click(34, 5, mods=Qt.KeyboardModifier.ControlModifier)   # one Tela removed
+        self.assertEqual(flur.selectedFeatureCount(), 2)
+        boxes["TF"].click()                         # any tick updates the open menu
+        process_events()
+        self.assertEqual(boxes["Tela"].checkState(), Qt.CheckState.PartiallyChecked)
+        boxes["Tela"].click()                       # selects all of the name again
+        process_events()
+        self.assertEqual(boxes["Tela"].checkState(), Qt.CheckState.Checked)
+        self.assertEqual(sorted(f["name"] for f in flur.getSelectedFeatures()),
+                         ["Tela", "Tela"])
+
+    def test_switched_off_layer_disables_its_names(self):
+        flur = self.add_named()
+        self.drag(2, 2, 37, 8)
+        boxes = self.open_features()["Flur (3)"]
+        layer_box = next(a for a in self.open_entry("Selected layers").menu().actions()
+                         if a.text() == "Flur").defaultWidget().findChild(QCheckBox)
+        layer_box.setChecked(False)
+        process_events()
+        self.assertEqual(flur.selectedFeatureCount(), 0)
+        self.assertFalse(any(b.isEnabled() or b.isChecked() for b in boxes.values()))
 
     def test_layer_actions_follow_the_selection(self):
         self.select_both()

@@ -148,7 +148,8 @@ def run():
         plugin.menu.aboutToShow.emit()           # the menu builds its layer actions on opening
         texts = [a.text() for a in plugin.menu.actions() if not a.isSeparator()]
         check("menu actions", texts == [
-            "Start editing", "Stop editing", "Undo", "Redo", "Selected layers", "Layer properties",
+            "Start editing", "Stop editing", "Undo", "Redo", "Selected layers",
+            "Selected features", "Layer properties",
             "Attribute table", "Edit attributes", "Zoom to feature", "Zoom to layer"], texts)
 
         # ---------------- layer actions with the real iface (A and B selected)
@@ -336,6 +337,42 @@ def run():
         check("switched-off frame layer is no longer selected",
               frame.selectedFeatureCount() == 0 and la.selectedFeatureCount() == 1,
               (frame.selectedFeatureCount(), la.selectedFeatureCount()))
+
+        # ---------------- Selected features: untick and tick a feature in the open menu
+        menu.popup(canvas.mapToGlobal(canvas.rect().center()))
+        wait(300)
+        feats = next(a for a in menu.actions() if a.text() == "Selected features")
+        menu.setActiveAction(feats)
+        fsub = feats.menu()
+        fsub.popup(menu.mapToGlobal(menu.actionGeometry(feats).topRight()))
+        wait(300)
+        titles = sorted(a.text() for a in fsub.actions())
+        check("Selected features lists the layers with their counts",
+              titles == ["landuse (1)", "parcels (1)"], titles)
+        parcels = next(a for a in fsub.actions() if a.text() == "parcels (1)")
+        fsub.setActiveAction(parcels)
+        psub = parcels.menu()
+        psub.popup(fsub.mapToGlobal(fsub.actionGeometry(parcels).topRight()))
+        wait(300)
+        fbox = psub.actions()[0].defaultWidget().findChild(QCheckBox)
+        QTest.mouseClick(fbox, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         QPoint(10, fbox.height() // 2))
+        wait(300)
+        check("feature unticked by a mouse click; deselected; the menus stay open",
+              not fbox.isChecked() and la.selectedFeatureCount() == 0
+              and lb.selectedFeatureCount() == 1 and menu.isVisible() and psub.isVisible(),
+              (fbox.isChecked(), la.selectedFeatureCount(), menu.isVisible(), psub.isVisible()))
+        check("layer title follows in the open menu", parcels.text() == "parcels (0)",
+              parcels.text())
+        QTest.mouseClick(fbox, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         QPoint(10, fbox.height() // 2))
+        wait(300)
+        check("ticked again: selected again",
+              fbox.isChecked() and la.selectedFeatureCount() == 1, la.selectedFeatureCount())
+        psub.close()
+        fsub.close()
+        menu.close()
+        wait(200)
 
         # ---------------- Easy Edit: one toolbar, one menu
         bars = [tb for tb in iface.mainWindow().findChildren(QToolBar)

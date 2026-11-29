@@ -2,8 +2,8 @@
 """Multi Layer Edit in Easy Edit: one button in the Easy Edit toolbar. Left
 click switches the multi-layer selection tool on and off; right click on the
 button, or on the map while the tool is on, opens the menu: Start editing,
-Stop editing, Undo, Redo, "Selected layers" (switch layers on/off) and the
-layer actions for the layers with selected features (see layer_menu)."""
+Stop editing, Undo, Redo, "Selected layers" (switch layers on/off),
+"Selected features" (deselect and select features by name) and the layer actions for the layers with selected features (see layer_menu)."""
 
 import os
 
@@ -18,7 +18,7 @@ except ImportError:  # Qt5
     from qgis.PyQt.QtWidgets import QAction
 
 from .layer_filter import LayerFilter
-from .layer_menu import add_layer_actions, add_selected_layers
+from .layer_menu import add_layer_actions, add_selected_features, add_selected_layers
 from .select_tool import MultiLayerSelectTool
 from .session import TITLE, EditSession, selected_layers
 
@@ -48,7 +48,8 @@ class MultiLayerEditPlugin:
         self.act_undo = self._menu_action("Undo", "mActionUndo.svg", self.session.undo)
         self.act_redo = self._menu_action("Redo", "mActionRedo.svg", self.session.redo)
         self.menu.addSeparator()
-        self._selection_actions = []    # "Selected layers", rebuilt when the menu opens
+        self._selection_actions = []    # "Selected layers/features", rebuilt when the menu opens
+        self._refreshers = []           # update their tick boxes after a tick
         self._layer_actions = []        # rebuilt when the menu opens and after a tick
         self.menu.aboutToShow.connect(self._update_menu)
 
@@ -82,21 +83,28 @@ class MultiLayerEditPlugin:
         self.act_undo.setEnabled(self.session.history.can_undo())
         self.act_redo.setEnabled(self.session.history.can_redo())
         self._remove(self._selection_actions)
-        self._selection_actions = [
-            add_selected_layers(self.menu, self.layer_filter, self._on_layer_switched)]
+        layers_action, layers_refresh = add_selected_layers(
+            self.menu, self.layer_filter, self._on_selection_ticked)
+        features_action, features_refresh = add_selected_features(
+            self.menu, selected_layers(), self.layer_filter, self._on_selection_ticked)
+        self._selection_actions = [layers_action, features_action]
+        self._refreshers = [layers_refresh, features_refresh]
         self._rebuild_layer_actions()
 
     def _rebuild_layer_actions(self):
         self._remove(self._layer_actions)
         self._layer_actions = add_layer_actions(self.menu, self.iface, selected_layers())
 
-    def _on_layer_switched(self):
-        # after the tick box's own signal: the layer actions follow the selection
-        QTimer.singleShot(0, self._after_layer_switched)
+    def _on_selection_ticked(self):
+        # after the tick box's own signal: the other tick boxes and the layer
+        # actions follow the selection
+        QTimer.singleShot(0, self._after_selection_ticked)
 
-    def _after_layer_switched(self):
+    def _after_selection_ticked(self):
         if self.menu is not None:
             self.act_stop.setEnabled(bool(self.session.stoppable_layers()))
+            for refresh in self._refreshers:
+                refresh()
             self._rebuild_layer_actions()
 
     def _remove(self, actions):

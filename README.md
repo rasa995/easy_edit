@@ -339,6 +339,8 @@ The **Multi Layer Edit** button is the third button of the Easy Edit toolbar.
   - **Undo** / **Redo** – the shared history (see below).
   - **Selected layers ▸** – a tick box per layer with selected features, to
     switch layers on and off (see below).
+  - **Selected features ▸** – per layer, the selected features by name, with
+    a tick box to deselect and select them again (see below).
   - **Layer properties**, **Attribute table**, **Edit attributes**, **Zoom to
     feature**, **Zoom to layer** – for the layers with selected features (see
     below).
@@ -361,6 +363,33 @@ frame or a map grid covering the whole map:
   when you open it again.
 - A tick box does not change edit mode: a layer already in edit mode stays in
   it.
+
+#### Selected features
+Lists the layers with selected features, in layer panel order, each as a
+submenu with its number of selected features, e.g. *Flur (3)*. In it, the
+selected features of that layer by **name** (the layer's display name, set in
+*Layer properties ▸ Display*), each with a tick box and the number of selected
+features with that name — e.g. *Tela (2)* when two polygons named Tela are
+selected and *TF (1)*:
+
+```
+Selected features ▸  Flur (3)    ▸  ☑ Tela (2)
+                                    ☑ TF (1)
+                     parcels (1) ▸  ☑ Feature 7 (1)
+```
+
+- **Untick** a name to deselect its features (all features with that name);
+  **tick** it again to select them again. The other names and layers are not
+  changed.
+- The menu stays open while you tick; the layer count, *Selected layers* and
+  the layer actions follow at once. An unticked name stays listed until you
+  open the menu again.
+- A name whose features are only partly selected (e.g. one of them removed
+  with Ctrl+click) shows a partly filled tick box; ticking it selects all of
+  them again.
+- Features without a display name are listed as *Feature &lt;id&gt;*. Up to 50
+  names per layer are listed; for more, use the attribute table.
+- The names of a layer switched off under *Selected layers* are greyed out.
 
 #### Layer actions
 They work on the **layers with selected features**, in layer panel order:
