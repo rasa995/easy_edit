@@ -24,19 +24,23 @@ try:
         QgsCoordinateReferenceSystem,
         QgsFeature,
         QgsGeometry,
+        QgsPalLayerSettings,
         QgsPointXY,
         QgsProject,
         QgsRectangle,
+        QgsRuleBasedLabeling,
         QgsSnappingConfig,
         QgsTolerance,
         QgsVectorLayer,
+        QgsVectorLayerSimpleLabeling,
     )
     from qgis.gui import (
         QgsAdvancedDigitizingDockWidget,
         QgsMapCanvas,
         QgsMapMouseEvent,
     )
-    from qgis.PyQt.QtCore import QCoreApplication, QEvent, QObject, QPoint, Qt, pyqtSignal
+    from qgis.PyQt.QtCore import (QCoreApplication, QEvent, QObject, QPoint, Qt,
+                                  pyqtSignal)
     from qgis.PyQt.QtWidgets import QCheckBox, QMainWindow, QMessageBox
     HAVE_QGIS = True
 except ImportError:
@@ -445,15 +449,18 @@ class Integration(unittest.TestCase):
         self.assertFalse(self.boxes()["Cliprahmen"].isChecked())
 
     # ------------------------------------------------------------ Selected features
-    def add_named(self):
+    def add_named(self, symbols=(None, None, None)):
         """A layer with a name field shown as display name: three polygons
-        between landuse and other, two of them named Tela, one TF."""
-        lyr = QgsVectorLayer("Polygon?crs={}&field=name:string".format(CRS), "Flur", "memory")
+        between landuse and other, two of them named Tela, one TF; a "symbol"
+        field with `symbols`."""
+        lyr = QgsVectorLayer("Polygon?crs={}&field=name:string&field=symbol:string".format(CRS),
+                             "Flur", "memory")
         feats = []
-        for x, name in ((22, "Tela"), (27, "TF"), (32, "Tela")):
+        for x, name, symbol in zip((22, 27, 32), ("Tela", "TF", "Tela"), symbols):
             f = QgsFeature(lyr.fields())
             f.setGeometry(QgsGeometry.fromRect(QgsRectangle(x, 0, x + 4, 10)))
             f["name"] = name
+            f["symbol"] = symbol
             feats.append(f)
         lyr.dataProvider().addFeatures(feats)
         lyr.setDisplayExpression('"name"')
@@ -490,6 +497,52 @@ class Integration(unittest.TestCase):
         fid = self.la.selectedFeatureIds()[0]        # no display name: the feature id
         self.assertEqual([b.text() for b in layers["parcels (1)"].values()],
                          ["Feature {} (1)".format(fid)])
+
+    def label(self, lyr, text, is_expression=False, rule_based=False):
+        settings = QgsPalLayerSettings()
+        settings.fieldName = text
+        settings.isExpression = is_expression
+        if rule_based:
+            root = QgsRuleBasedLabeling.Rule(None)
+            off = QgsRuleBasedLabeling.Rule(QgsPalLayerSettings(settings))
+            off.settings().fieldName = '"name"'
+            off.setActive(False)                    # an inactive rule is skipped
+            root.appendChild(off)
+            root.appendChild(QgsRuleBasedLabeling.Rule(QgsPalLayerSettings(settings)))
+            lyr.setLabeling(QgsRuleBasedLabeling(root))
+        else:
+            lyr.setLabeling(QgsVectorLayerSimpleLabeling(settings))
+        lyr.setLabelsEnabled(True)
+
+    def add_labelled(self):
+        """Like add_named, with a label field "symbol" shown on the map that
+        differs from the display name: Tela/TF are W,G,g / olW / W,G,g."""
+        return self.add_named(symbols=("W,G,g", "olW", "W,G,g"))
+
+    def flur_names(self):
+        self.drag(21, 2, 37, 8)
+        return [b.text() for b in next(iter(self.open_features().values())).values()]
+
+    def test_names_come_from_the_map_label_field(self):
+        flur = self.add_labelled()
+        self.label(flur, "symbol")
+        self.assertEqual(self.flur_names(), ["olW (1)", "W,G,g (2)"])
+
+    def test_names_come_from_a_label_expression(self):
+        flur = self.add_labelled()
+        self.label(flur, "\"symbol\" || '/' || \"name\"", is_expression=True)
+        self.assertEqual(self.flur_names(), ["olW/TF (1)", "W,G,g/Tela (2)"])
+
+    def test_names_come_from_the_first_active_label_rule(self):
+        flur = self.add_labelled()
+        self.label(flur, "symbol", rule_based=True)
+        self.assertEqual(self.flur_names(), ["olW (1)", "W,G,g (2)"])
+
+    def test_labels_switched_off_use_the_display_name(self):
+        flur = self.add_labelled()
+        self.label(flur, "symbol")
+        flur.setLabelsEnabled(False)
+        self.assertEqual(self.flur_names(), ["Tela (2)", "TF (1)"])
 
     def test_untick_a_name_deselects_its_features(self):
         flur = self.add_named()

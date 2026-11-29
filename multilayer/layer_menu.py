@@ -35,7 +35,7 @@ HINT_SELECTED_LAYERS = (
     "selection is restored.")
 
 HINT_SELECTED_FEATURES = (
-    "The selected features of each layer by name (the layer's display name), with "
+    "The selected features of each layer by their map label (or display name), with "
     "the number of selected features of that name. Untick a name to deselect its "
     "features, tick it again to select them again.")
 
@@ -93,7 +93,8 @@ def _add_box(menu, box, text):
 def add_selected_features(menu, layers, layer_filter, on_change):
     """The "Selected features" submenu: a submenu per layer with selected
     features, "parcels (5)", and in it a tick box per name of its selected
-    features (the layer's display expression) with their number, "Tela (3)".
+    features (the label shown on the map, see label_expression) with their
+    number, "Tela (3)".
     Unticking a name deselects its features, ticking selects them again; the
     menu stays open, and the names stay listed until the menu is opened
     again. `on_change` is called after each change. Returns the menu action
@@ -151,13 +152,13 @@ def select_group(layer, ids, on):
 
 
 def feature_groups(layer):
-    """The selected features of `layer` grouped by name (display expression):
+    """The selected features of `layer` grouped by their map label (label_expression):
     [(name, sorted ids)] sorted by name, and the number of selected features
     not read (beyond SCAN_LIMIT)."""
     ids = sorted(layer.selectedFeatureIds())
     request = QgsFeatureRequest().setFilterFids(ids[:SCAN_LIMIT])
     request.setFlags(QgsFeatureRequest.Flag.NoGeometry)
-    context, expression = _label_context(layer)
+    context, expression = _label_context(layer, label_expression(layer))
     groups = {}
     for feature in layer.getFeatures(request):
         groups.setdefault(_label(context, expression, feature), []).append(feature.id())
@@ -201,9 +202,29 @@ def feature_label(layer, feature):
     return _label(context, expression, feature)
 
 
-def _label_context(layer):
+def label_expression(layer):
+    """The expression of the labels shown on the map for `layer` (the label
+    field, or the label expression; of rule-based labels, the first active
+    rule), or its display expression when it has no labels."""
+    labeling = layer.labeling() if layer.labelsEnabled() else None
+    settings = None
+    if labeling is not None:
+        if labeling.type() == "rule-based":
+            rules = [r for r in labeling.rootRule().descendants()
+                     if r.active() and r.settings() is not None]
+            settings = rules[0].settings() if rules else None
+        else:
+            settings = labeling.settings()
+    if settings is None or not settings.fieldName:
+        return layer.displayExpression()
+    if settings.isExpression:
+        return settings.fieldName
+    return QgsExpression.quotedColumnRef(settings.fieldName)
+
+
+def _label_context(layer, text=None):
     context = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
-    expression = QgsExpression(layer.displayExpression())
+    expression = QgsExpression(layer.displayExpression() if text is None else text)
     expression.prepare(context)
     return context, expression
 

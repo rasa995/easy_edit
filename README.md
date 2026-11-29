@@ -367,15 +367,17 @@ frame or a map grid covering the whole map:
 #### Selected features
 Lists the layers with selected features, in layer panel order, each as a
 submenu with its number of selected features, e.g. *Flur (3)*. In it, the
-selected features of that layer by **name** (the layer's display name, set in
-*Layer properties ▸ Display*), each with a tick box and the number of selected
-features with that name — e.g. *Tela (2)* when two polygons named Tela are
-selected and *TF (1)*:
+selected features of that layer by **name**: the **label** they show on the
+map (the label field or label expression of the layer; with rule-based labels,
+the first active rule), each with a tick box and the number of selected
+features with that label — e.g. *W,G,g (2)* when two polygons labelled W,G,g
+are selected and *olW (1)*. A layer without labels uses its display name
+(*Layer properties ▸ Display*) instead.
 
 ```
-Selected features ▸  Flur (3)    ▸  ☑ Tela (2)
-                                    ☑ TF (1)
-                     parcels (1) ▸  ☑ Feature 7 (1)
+Selected features ▸  GeolEinheit (3)  ▸  ☑ W,G,g (2)
+                                         ☑ olW (1)
+                     parcels (1)      ▸  ☑ Feature 7 (1)
 ```
 
 - **Untick** a name to deselect its features (all features with that name);
@@ -387,7 +389,8 @@ Selected features ▸  Flur (3)    ▸  ☑ Tela (2)
 - A name whose features are only partly selected (e.g. one of them removed
   with Ctrl+click) shows a partly filled tick box; ticking it selects all of
   them again.
-- Features without a display name are listed as *Feature &lt;id&gt;*. Up to 50
+- Features with an empty label (or display name) are listed as
+  *Feature &lt;id&gt;*. Up to 50
   names per layer are listed; for more, use the attribute table.
 - The names of a layer switched off under *Selected layers* are greyed out.
 
