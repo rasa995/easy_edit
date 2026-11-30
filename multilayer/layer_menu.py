@@ -198,7 +198,8 @@ def zoom_to_layer(canvas, layer):
 
 
 def feature_label(layer, feature):
-    context, expression = _label_context(layer)
+    """The label `feature` shows on the map (label_expression)."""
+    context, expression = _label_context(layer, label_expression(layer))
     return _label(context, expression, feature)
 
 
@@ -271,7 +272,8 @@ def _per_layer(menu, text, icon, layers, on_layer):
 
 def _edit_attributes(menu, iface, layers):
     """The feature form of a selected feature. One layer with one selected
-    feature: a plain action. Otherwise submenus by layer, then by feature."""
+    feature: a plain action. Otherwise submenus by layer, then by feature,
+    named by the label they show on the map (label_expression)."""
     text, icon = "Edit attributes", "mActionFormView.svg"
     if len(layers) == 1 and layers[0].selectedFeatureCount() == 1:
         layer = layers[0]
@@ -285,9 +287,10 @@ def _edit_attributes(menu, iface, layers):
             target = sub.addMenu(QgsIconUtils.iconForLayer(layer), layer.name())
         ids = sorted(layer.selectedFeatureIds())[:FEATURE_LIMIT]
         features = layer.getFeatures(QgsFeatureRequest().setFilterFids(ids))
+        context, expression = _label_context(layer, label_expression(layer))
         for feature in sorted(features, key=lambda f: f.id()):
             label = layer.name() if target is sub and len(layers) > 1 \
-                else feature_label(layer, feature)
+                else _label(context, expression, feature)
             _layer_entry(target, layer, label,
                          lambda lyr=layer, f=feature: iface.openFeatureForm(lyr, f, False, False))
         more = layer.selectedFeatureCount() - FEATURE_LIMIT

@@ -544,6 +544,16 @@ class Integration(unittest.TestCase):
         flur.setLabelsEnabled(False)
         self.assertEqual(self.flur_names(), ["Tela (2)", "TF (1)"])
 
+    def test_edit_attributes_names_features_by_their_map_label(self):
+        flur = self.add_labelled()
+        self.label(flur, "symbol")
+        self.drag(21, 2, 37, 8)
+        sub = self.entry("Edit attributes").menu()
+        self.assertEqual([a.text() for a in sub.actions()], ["W,G,g", "olW", "W,G,g"])
+        flur.setLabelsEnabled(False)                 # no labels: the display name
+        sub = self.entry("Edit attributes").menu()
+        self.assertEqual([a.text() for a in sub.actions()], ["Tela", "TF", "Tela"])
+
     def test_untick_a_name_deselects_its_features(self):
         flur = self.add_named()
         self.drag(2, 2, 37, 8)

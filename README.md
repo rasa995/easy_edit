@@ -401,7 +401,7 @@ They work on the **layers with selected features**, in layer panel order:
 |---|---|---|
 | Layer properties | opens its properties | submenu: choose the layer |
 | Attribute table | opens its table, showing the selected features | submenu: choose the layer |
-| Edit attributes | opens the feature form of the selected feature (not modal, the map stays usable); with several selected features, a submenu lists them by their display name | submenu: choose the layer, then the feature if the layer has several |
+| Edit attributes | opens the feature form of the selected feature (not modal, the map stays usable); with several selected features, a submenu lists them by their map label (or display name) | submenu: choose the layer, then the feature if the layer has several |
 | Zoom to feature | zooms to the selected features | zooms to the selected features of all of them |
 | Zoom to layer | zooms to the layer | submenu: choose the layer |
 
