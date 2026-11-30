@@ -7,7 +7,7 @@ Stop editing, Undo, Redo, "Selected layers" (switch layers on/off),
 
 import os
 
-from qgis.core import QgsApplication
+from qgis.core import QgsApplication, QgsVectorLayer
 from qgis.PyQt.QtCore import Qt, QTimer
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QMenu
@@ -33,6 +33,7 @@ class MultiLayerEditPlugin:
         self.menu = None
         self.action = None
         self.tool = None
+        self.tb_undo = self.tb_redo = None
 
     def initGui(self):  # noqa: N802
         window = self.iface.mainWindow()
@@ -72,11 +73,46 @@ class MultiLayerEditPlugin:
         self.tool = MultiLayerSelectTool(self.iface.mapCanvas(), self.menu, self.layer_filter)
         self.tool.setAction(self.action)
 
+        # Undo / Redo buttons next to it in the Easy Edit toolbar
+        self.tb_undo = self._toolbar_action(
+            "Undo", "mActionUndo.svg", lambda: self._undo_redo(-1),
+            "Undo the last edit in all the layers it changed (shared Undo of Multi Layer "
+            "Edit; e.g. a reshape of several layers in one step). Without a shared step: "
+            "the Undo of the active layer, as QGIS' own Undo.")
+        self.tb_redo = self._toolbar_action(
+            "Redo", "mActionRedo.svg", lambda: self._undo_redo(1),
+            "Redo the last undone edit in all the layers it changed (shared Redo of Multi "
+            "Layer Edit). Without a shared step: the Redo of the active layer.")
+
     def _menu_action(self, text, theme_icon, slot):
         action = QAction(QgsApplication.getThemeIcon(theme_icon), text, self.menu)
         action.triggered.connect(slot)
         self.menu.addAction(action)
         return action
+
+    def _toolbar_action(self, text, theme_icon, slot, tip):
+        action = QAction(QgsApplication.getThemeIcon(theme_icon), text,
+                         self.iface.mainWindow())
+        action.setToolTip("{} ({})\n\n{}".format(text, TITLE, tip))
+        action.triggered.connect(lambda _checked=False: slot())
+        self.easy_toolbar.addAction(action)
+        return action
+
+    def _undo_redo(self, direction):
+        """The shared Undo/Redo if it has a step; otherwise the undo stack of
+        the active layer (as QGIS' own Undo/Redo)."""
+        history = self.session.history
+        if history.can_undo() if direction < 0 else history.can_redo():
+            self.session.undo() if direction < 0 else self.session.redo()
+            return
+        layer = self.iface.activeLayer()
+        stack = layer.undoStack() if isinstance(layer, QgsVectorLayer) \
+            and layer.isEditable() else None
+        if stack is not None and (stack.canUndo() if direction < 0 else stack.canRedo()):
+            stack.undo() if direction < 0 else stack.redo()
+            layer.triggerRepaint()
+        else:
+            self.session.undo() if direction < 0 else self.session.redo()  # "Nothing to …"
 
     def _update_menu(self):
         self.act_stop.setEnabled(bool(self.session.stoppable_layers()))
@@ -129,6 +165,11 @@ class MultiLayerEditPlugin:
         if self.action is not None:
             self.iface.removePluginVectorMenu(self.menu_name, self.action)
             self.easy_toolbar.removeAction(self.action)
+        for action in (self.tb_undo, self.tb_redo):
+            if action is not None:
+                self.easy_toolbar.removeAction(action)
+                action.deleteLater()
+        self.tb_undo = self.tb_redo = None
         if self.menu is not None:
             self.menu.deleteLater()
         self.tool = self.action = self.menu = self.session = None

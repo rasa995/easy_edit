@@ -7,6 +7,7 @@ Three editing tools in one plugin, in one toolbar:
 | 1 | **Reshape Tools** | One reshape line changes the features of all line and polygon layers in edit mode; shared boundaries move together (like ArcGIS Pro's Reshape with map topology). |
 | 2 | **Edge Aligner** | One click moves an edge onto the nearest reference boundary; batch alignment with *Align all within tolerance*. |
 | 3 | **Multi Layer Edit** | Selects features in several layers at once, starts/stops editing exactly those layers, and undoes/redoes an edit that changed several layers in one step. |
+| 4, 5 | **Undo**, **Redo** | The shared Undo/Redo of Multi Layer Edit: takes back (applies again) the last edit in all the layers it changed. Without a shared step, the Undo/Redo of the active layer (as QGIS' own). |
 
 Easy Edit replaces the separate plugins *Reshape Tools* (0.1.4), *Edge Aligner*
 (0.8.2) and *Multi Layer Edit* (0.3.0). The tools work exactly as in those
@@ -21,7 +22,7 @@ Add the plugin repository once and get updates from the Plugin Manager
 
 Or: Plugins > Manage and Install Plugins > Install from ZIP > `easy_edit.<version>.zip`.
 
-The **Easy Edit** toolbar appears with the three buttons (View > Toolbars shows
+The **Easy Edit** toolbar appears with the three tool buttons and Undo/Redo (View > Toolbars shows
 or hides it), and **Vector > Easy Edit** lists the three tools.
 
 **Coming from the separate plugins:** uninstall *Reshape Tools*, *Edge
@@ -40,9 +41,9 @@ combine well:
    editing*.
 2. **Reshape Tools** or **Edge Aligner**: edit. Both change all layers in edit
    mode that share the boundary, in one action.
-3. **Multi Layer Edit**: right click > *Undo* takes that action back in all
-   those layers at once, *Redo* applies it again. (QGIS' own Undo works per
-   layer.)
+3. **Undo** in the Easy Edit toolbar (or Multi Layer Edit: right click >
+   *Undo*) takes that action back in all those layers at once, **Redo**
+   applies it again. (QGIS' own Undo works per layer.)
 4. **Multi Layer Edit**: right click > *Stop editing* for the layers with
    selected features.
 
@@ -109,6 +110,10 @@ on and off; click the arrow **▾** for the settings:
 - The same boundary in the other layers in edit mode moves with it: polygons
   lying on the **same side** (e.g. the same polygon in a layer on top) and lines
   running along the boundary.
+- If features are **selected**, only the selected polygons change: e.g. of two
+  identical polygons in two layers on top of each other, select the one to
+  reshape and the other keeps its shape (select both to reshape both). Lines
+  along the boundary still follow. The info box says so while drawing.
 - **Neighbours on the other side** of the boundary keep their shape, as in
   ArcGIS Pro. This can leave a gap or an overlap with them.
 - With the option **Pull neighbouring polygons along** (Options menu, off by
@@ -326,6 +331,10 @@ after a topological vertex move every layer has to be undone on its own.
 
 ### Button and settings
 The **Multi Layer Edit** button is the third button of the Easy Edit toolbar.
+The **Undo** and **Redo** buttons next to it are the shared Undo/Redo (see
+below); when the shared history has no step (e.g. the layers were not put
+into edit mode with Multi Layer Edit), they undo/redo the active layer, as
+QGIS' own Undo/Redo.
 
 ### Use
 - **Left click on the icon** switches the multi-layer selection tool on and off.

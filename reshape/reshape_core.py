@@ -575,6 +575,10 @@ class Item:
         self.active = active
 
 
+SELECTED_NOTE = ("Features are selected: of the polygons, only the selected ones change "
+                 "(clear the selection to move copies in other layers along).")
+
+
 class Plan:
     __slots__ = ("ok", "reason", "changes", "paths", "primary", "option", "options",
                  "crossed", "notes")
@@ -681,8 +685,9 @@ def topological_plan(items, sketch_pts, eps, single=True, alt=0, pull=False):
     features lying on the replaced boundary with it: lines running along it
     and polygons on the same side (copies in other layers). pull True (QGIS
     topological editing on): also the neighbours on the other side, and
-    features touching the stretch at a vertex. alt picks one of the
-    alternative results (Tab)."""
+    features touching the stretch at a vertex. If features are selected,
+    only the selected polygons change (lines still follow). alt picks one
+    of the alternative results (Tab)."""
     sketch = Path(sketch_pts)
     if len(sketch.pts) < 2 or sketch.length <= eps:
         return Plan("Draw a longer line.")
@@ -716,7 +721,14 @@ def topological_plan(items, sketch_pts, eps, single=True, alt=0, pull=False):
     others = [it for it in items if it.key != pitem.key]
     mapping = _node_mapping(old, new, eps)
     sign = _inner_side(pitem.parts, old, eps) if pitem.kind == "poly" else 0
+    only_selected = any(it.selected and it.editable for it in items)
+    if only_selected:
+        plan.notes.append(SELECTED_NOTE)
     for it in others:
+        if only_selected and it.kind == "poly" and not it.selected:
+            # features are selected: only they change (e.g. one of two
+            # identical polygons in layers on top of each other)
+            continue
         info = _path_info(it, old, eps)
         if not pull:
             # only copies of the reshaped boundary move: lines running along

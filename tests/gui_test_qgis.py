@@ -377,8 +377,8 @@ def run():
         # ---------------- Easy Edit: one toolbar, one menu
         bars = [tb for tb in iface.mainWindow().findChildren(QToolBar)
                 if tb.objectName() == "EasyEditToolbar"]
-        check("one visible Easy Edit toolbar with 3 buttons",
-              len(bars) == 1 and bars[0].isVisible() and len(bars[0].actions()) == 3,
+        check("one visible Easy Edit toolbar with 5 buttons (3 tools, Undo, Redo)",
+              len(bars) == 1 and bars[0].isVisible() and len(bars[0].actions()) == 5,
               [(tb.windowTitle(), len(tb.actions())) for tb in bars])
         menus = [a.menu() for a in iface.vectorMenu().actions()
                  if a.menu() is not None and a.menu().title().replace("&", "") == "Easy Edit"]

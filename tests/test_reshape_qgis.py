@@ -153,7 +153,7 @@ class Integration(unittest.TestCase):
 
     # ---------------------------------------------------------------- UI
     def test_toolbar_is_one_button_with_menu(self):
-        self.assertEqual(len(self.easy.toolbar.actions()), 3)     # one Easy Edit toolbar
+        self.assertEqual(len(self.easy.toolbar.actions()), 5)     # one Easy Edit toolbar
         self.assertIs(self.tb.btn_tool.parent(), self.easy.toolbar)
         texts = [a.text() for a in self.tb.menu.actions() if a.text()]
         self.assertTrue(any(t.startswith("Mode:") for t in texts))

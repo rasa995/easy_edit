@@ -126,8 +126,10 @@ if HAVE_QGIS:
         def addToolBar(self, toolbar):  # noqa: N802
             self.window.addToolBar(toolbar)
 
+        active = None
+
         def activeLayer(self):  # noqa: N802
-            return None
+            return self.active
 
         def cadDockWidget(self):  # noqa: N802
             return self.cad
@@ -288,7 +290,7 @@ class Integration(unittest.TestCase):
         return action
 
     def test_one_icon_with_the_menu_actions(self):
-        self.assertEqual(len(self.easy.toolbar.actions()), 3)     # one Easy Edit toolbar
+        self.assertEqual(len(self.easy.toolbar.actions()), 5)     # one Easy Edit toolbar
         self.assertIsNotNone(self.easy.toolbar.widgetForAction(self.plugin.action))
         self.assertEqual(self.menu_texts(), MENU)
         self.plugin.action.trigger()
@@ -794,6 +796,35 @@ class Integration(unittest.TestCase):
         self.use(self.plugin.act_redo)               # one click
         self.assertEqual(wkt(self.la) + wkt(self.lb), moved)
         self.assertFalse(self.plugin.session.history.can_redo())
+
+    def test_toolbar_undo_and_redo_use_the_shared_history(self):
+        self.select_both()
+        self.use(self.plugin.act_start)
+        before = wkt(self.la) + wkt(self.lb)
+        self.move_shared_vertex((10, 10), (12, 12))
+        moved = wkt(self.la) + wkt(self.lb)
+        self.plugin.tb_undo.trigger()                # one click: both layers
+        self.assertEqual(wkt(self.la) + wkt(self.lb), before)
+        self.plugin.tb_redo.trigger()
+        self.assertEqual(wkt(self.la) + wkt(self.lb), moved)
+
+    def test_toolbar_undo_without_shared_step_undoes_the_active_layer(self):
+        self.la.startEditing()                       # not through Multi Layer Edit
+        before = wkt(self.la)
+        self.la.changeGeometry(next(self.la.getFeatures()).id(),
+                               QgsGeometry.fromWkt("Polygon((0 0, 9 0, 9 9, 0 9, 0 0))"))
+        changed = wkt(self.la)
+        self.iface.active = self.la
+        try:
+            self.plugin.tb_undo.trigger()
+            self.assertEqual(wkt(self.la), before)
+            self.plugin.tb_redo.trigger()
+            self.assertEqual(wkt(self.la), changed)
+            self.iface.active = None                 # nothing to undo: a message
+            self.plugin.tb_redo.trigger()
+            self.assertIn("Nothing to redo", self.iface.bar.messages[-1][0])
+        finally:
+            self.iface.active = None
 
     def test_separate_actions_are_separate_steps(self):
         self.select_both()

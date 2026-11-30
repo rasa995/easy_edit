@@ -212,7 +212,7 @@ class Topological(unittest.TestCase):
         a2 = poly("A2", list(reversed(square(0, 0, 10, 10))))
         b = poly("B", square(10, 0, 20, 10))
         l = line("L", [(10, -5), (10, 15)])
-        a.selected = True                               # the cut would else go to B
+        a.active = True                                 # the cut would else go to B
         for sk, expect in (([(10, 2), (13, 4), (13, 6), (10, 8)], 112.0),           # grow
                            ([(11, 2), (10, 2), (7, 4), (7, 6), (10, 8), (11, 8)], 88.0)):  # cut
             plan = core.topological_plan([b, a, a2, l], sk, EPS)
@@ -221,6 +221,27 @@ class Topological(unittest.TestCase):
             self.assertIn("L", plan.changes)
             self.assertAlmostEqual(area(plan.changes["A"]), expect)
             self.assertAlmostEqual(area(plan.changes["A2"]), expect)
+
+    def test_selected_polygon_reshaped_without_its_copy(self):
+        # A selected, its copy A2 (other layer) not: only A changes; lines
+        # along the boundary still follow
+        sk = [(10, 2), (13, 4), (13, 6), (10, 8)]
+        for pull in (False, True):
+            a = poly("A", square(0, 0, 10, 10))
+            a2 = poly("A2", list(reversed(square(0, 0, 10, 10))))
+            b = poly("B", square(10, 0, 20, 10))
+            l = line("L", [(10, -5), (10, 15)])
+            a2.active = True                            # would else be reshaped first
+            a.selected = True
+            plan = core.topological_plan([b, a, a2, l], sk, EPS, pull=pull)
+            self.assertTrue(plan.ok, plan.reason)
+            self.assertEqual(plan.primary, "A")
+            self.assertEqual(set(plan.changes), {"A", "L"})
+            self.assertAlmostEqual(area(plan.changes["A"]), 112.0)
+            # both selected: both change
+            a2.selected = True
+            plan = core.topological_plan([b, a, a2, l], sk, EPS, pull=pull)
+            self.assertEqual(set(plan.changes), {"A", "A2", "L"})
 
     def test_selected_then_active_layer_reshaped_first(self):
         # the line runs between A and B: A can grow or B can be cut

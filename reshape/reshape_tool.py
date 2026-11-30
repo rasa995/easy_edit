@@ -312,9 +312,9 @@ class ReshapeMapTool(QgsMapToolAdvancedDigitizing):
             lines.append("Not changed (layer not in edit mode): "
                          + _short_list(sorted({e.layer.name() for e in res.readonly})))
         if res.crossed:
-            lines.append("{} crossed feature(s) do not share the reshaped boundary and stay "
-                         "as they are (the Independent mode reshapes them).".format(res.crossed))
-        lines.extend(res.notes)
+            lines.append("{} crossed feature(s) stay as they are (not sharing the reshaped "
+                         "boundary, or not selected).".format(res.crossed))
+        lines.extend(dict.fromkeys(res.notes))
         ok, msg = res.check if res.check else (True, None)
         if ok:
             lines.append("Right click or Enter to apply, Esc to cancel.")

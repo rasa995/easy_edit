@@ -157,15 +157,19 @@ class EasyEdit(unittest.TestCase):
         return [self.easy.toolbar.widgetForAction(a) for a in self.easy.toolbar.actions()]
 
     # ------------------------------------------------------------ one toolbar
-    def test_one_toolbar_with_three_buttons(self):
+    def test_one_toolbar_with_three_tools_undo_and_redo(self):
         bars = [tb for tb in self.iface.window.findChildren(QToolBar)
                 if tb.objectName() == "EasyEditToolbar"]
         self.assertEqual(len(bars), 1)
         self.assertEqual(bars[0].windowTitle(), "Easy Edit")
+        ml = self.easy.multilayer
         self.assertEqual(self.buttons(), [
             self.easy.reshape.toolbar.btn_tool,
             self.easy.align.toolbar.btn_tool,
-            self.easy.toolbar.widgetForAction(self.easy.multilayer.action)])
+            self.easy.toolbar.widgetForAction(ml.action),
+            self.easy.toolbar.widgetForAction(ml.tb_undo),
+            self.easy.toolbar.widgetForAction(ml.tb_redo)])
+        self.assertEqual([ml.tb_undo.text(), ml.tb_redo.text()], ["Undo", "Redo"])
 
     def test_each_button_keeps_its_menu(self):
         reshape_menu = [a.text() for a in self.easy.reshape.toolbar.btn_tool.menu().actions()]
